@@ -127,6 +127,13 @@ class Printer {
 		case EConst(c): addConst(c);
 		case EIdent(v):
 			add(v);
+		case EImport(path, alias, wildcard):
+			add("import " + path);
+			if( wildcard == true )
+				add(".*");
+			else if( alias != null )
+				add(" as " + alias);
+			add(";");
 		case EVar(n, t, e):
 			add("var " + n);
 			addType(t);

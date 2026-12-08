@@ -25,6 +25,23 @@ In case of a parsing error an `hscript.Expr.Error` is thrown. You can use `parse
 
 You can set some globaly accessible identifiers by using `interp.variables.set("name",value)`
 
+Scripts can also import Haxe classes and enums directly:
+
+```haxe
+import haxe.ds.StringMap;
+import haxe.ds.Option as OptionRef;
+
+var values = new StringMap();
+values.set("answer", OptionRef.Some(42));
+values.get("answer");
+```
+
+Explicit imports are resolved with `Type.resolveClass`/`Type.resolveEnum`. The imported
+types must be available in the compiled target; imports do not dynamically load Haxe
+modules or bypass dead-code elimination. A host can provide `interp.typeResolver` for
+additional type resolution. Wildcard imports (`import haxe.ds.*;`) resolve names lazily
+and therefore report missing or ambiguous types when the name is used.
+
 Example
 -------
 

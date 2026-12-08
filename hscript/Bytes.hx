@@ -253,6 +253,10 @@ class Bytes {
 		case ECast(e, t):
 			doEncode(e);
 			encodeType(t);
+		case EImport(path, alias, wildcard):
+			doEncodeString(path);
+			doEncodeString(alias == null ? "" : alias);
+			bout.addByte(wildcard == true ? 1 : 0);
 		}
 	}
 
@@ -339,6 +343,7 @@ class Bytes {
 			case ECheckType(_): 26;
 			case EForGen(_): 27;
 			case ECast(_): 28;
+			case EImport(_): 29;
 		}
 	}
 
@@ -478,6 +483,10 @@ class Bytes {
 			EForGen(doDecode(), doDecode());
 		case 28:
 			ECast(doDecode(), decodeType());
+		case 29:
+			var path = doDecodeString();
+			var alias = doDecodeString();
+			EImport(path, alias == "" ? null : alias, getByte() != 0);
 		case 255:
 			null;
 		default:

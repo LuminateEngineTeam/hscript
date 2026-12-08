@@ -1,5 +1,6 @@
 import haxe.ds.EnumValueMap;
 import haxe.ds.Option;
+import haxe.io.Path;
 import hscript.Macro;
 import hscript.Tools;
 import hscript.Async;
@@ -159,6 +160,39 @@ class TestHScript extends TestCase {
 		assertScript("var a = 1; switch( b ) { default: a = 2; }; a", 2, { b : 2 });
 		assertScript("var a = 1; switch( b ) { case 2: a = 100; default: a = 2; }; a", 100, { b : 2 });
 		assertScript("var a = 3; switch( b ) { case 2: if (a == 1) { a = 100; } else { a = 99; }; default: a = 2; }; a", 99, { b : 2 });
+	}
+
+	function testImports():Void {
+		assertEquals("file", Path.withoutExtension("file.txt"));
+		assertScript("import haxe.ds.StringMap; (1 + 2)", 3);
+		assertScript("import haxe.ds.StringMap; var map = new StringMap(); map.set('import', 42); map.get('import')", 42);
+		assertScript("import haxe.io.Path as PathRef; PathRef.withoutExtension('file.txt')", "file");
+		assertScript("import haxe.ds.Option as OptionRef; Std.string(OptionRef.Some(5))", "Some(5)", { Std : Std });
+		assertScript("import haxe.ds.*; var map = new StringMap(); map.set('wildcard', 10); map.get('wildcard')", 10);
+
+		var parser = new hscript.Parser();
+		var interp = new hscript.Interp();
+		var failed = false;
+		try {
+			interp.execute(parser.parseString("import haxe.ds.MissingType;"));
+		} catch( e : Dynamic ) {
+			failed = Std.string(e).indexOf("Unable to resolve imported type: haxe.ds.MissingType") >= 0;
+		}
+		assertTrue(failed);
+
+		failed = false;
+		try {
+			interp.execute(parser.parseString("import haxe.ds.Option as Shared; import haxe.ds.StringMap as Shared;"));
+		} catch( e : Dynamic ) {
+			failed = Std.string(e).indexOf("Import name conflict for Shared") >= 0;
+		}
+		assertTrue(failed);
+
+		interp = new hscript.Interp();
+		interp.typeResolver = function(path) {
+			return path == "external.StringMap" ? Type.resolveClass("haxe.ds.StringMap") : null;
+		};
+		assertEquals(7, interp.execute(parser.parseString("import external.StringMap as HostMap; var map = new HostMap(); map.set('host', 7); map.get('host')")));
 	}
 
 	function testNullFieldAccess():Void {

@@ -201,6 +201,10 @@ class JsInterp extends Interp {
 			default:
 			}
 			return '$$i.resolve("$v")';
+		case EImport(path, alias, wildcard):
+			if( wildcard == true )
+				return '$$i.importPackage("$path")';
+			return '$$i.importType("$path",${alias == null ? "null" : '"$alias"'})';
 		case EVar(n, t, e):
 			n = declLocal(n);
 			return e == null ? 'let $n' : 'let $n = ${exprValue(e)}';

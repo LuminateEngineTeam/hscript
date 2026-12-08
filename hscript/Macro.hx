@@ -159,6 +159,8 @@ class Macro {
 				});
 			case EIdent(v):
 				EConst(CIdent(v));
+			case EImport(_, _, _):
+				EBlock([]);
 			case EVar(n, t, e):
 				EVars([ { name : n, expr : if( e == null ) null else convert(e), type : if( t == null ) null else convertType(t) } ]);
 			case EParent(e):

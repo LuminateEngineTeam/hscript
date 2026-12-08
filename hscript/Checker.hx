@@ -1804,6 +1804,9 @@ class Checker {
 			}
 		case EIdent(v):
 			return typePath([{ f : v, e : expr }],withType,false);
+		case EImport(path, alias, wildcard):
+			addImport(path.split("."), wildcard == true, alias);
+			return TVoid;
 		case EBlock(el):
 			var t = TVoid;
 			var locals = saveLocals();

@@ -40,6 +40,14 @@ class Interp {
 	var inTry : Bool;
 	var declared : Array<{ n : String, old : { r : Dynamic } }>;
 	var returnValue : Dynamic;
+	var importedTypes : Map<String,String>;
+	var importedPackages : Array<String>;
+
+	/**
+		Allows the host to resolve types that are not available through Type.resolveClass.
+		Return null to continue with the default Haxe type resolver.
+	**/
+	public var typeResolver : String -> Dynamic;
 
 	#if hscriptPos
 	var curExpr : Expr;
@@ -48,6 +56,8 @@ class Interp {
 	public function new() {
 		locals = new Map();
 		declared = new Array();
+		importedTypes = new Map();
+		importedPackages = [];
 		resetVariables();
 		initOps();
 	}
@@ -72,10 +82,8 @@ class Interp {
 			}
 		}
 		#end
-		var c = std.Type.resolveClass(path);
+		var c = resolveTypePath(path);
 		if( c != null ) return c;
-		var e = std.Type.resolveEnum(path);
-		if( e != null ) return e;
 		throw "Invalid type "+path;
 	}
 
@@ -315,9 +323,63 @@ class Interp {
 
 	function resolve( id : String ) : Dynamic {
 		var v = variables.get(id);
-		if( v == null && !variables.exists(id) )
+		if( v == null && !variables.exists(id) ) {
+			var imported : Dynamic = null;
+			var importedPath : String = null;
+			for( packagePath in importedPackages ) {
+				var path = packagePath + "." + id;
+				var candidate = resolveTypePath(path);
+				if( candidate == null ) continue;
+				if( imported != null && imported != candidate )
+					throw "Ambiguous wildcard import for " + id + ": " + importedPath + " and " + path;
+				imported = candidate;
+				importedPath = path;
+			}
+			if( imported != null ) {
+				variables.set(id, imported);
+				importedTypes.set(id, importedPath);
+				return imported;
+			}
+			if( importedPackages.length > 0 )
+				error(ECustom("Unknown variable: " + id + " (searched wildcard imports: " + importedPackages.join(", ") + ")"));
 			error(EUnknownVariable(id));
+		}
 		return v;
+	}
+
+	function resolveTypePath(path:String) : Dynamic {
+		var c = typeResolver == null ? null : typeResolver(path);
+		if( c != null ) return c;
+		c = Type.resolveClass(path);
+		if( c != null ) return c;
+		return Type.resolveEnum(path);
+	}
+
+	/**
+		Resolves and binds an explicitly imported Haxe class or enum.
+	**/
+	public function importType(path:String, ?alias:String) : Void {
+		var c = resolveTypePath(path);
+		if( c == null ) throw "Unable to resolve imported type: " + path;
+		if( alias == null ) {
+			var parts = path.split(".");
+			alias = parts[parts.length - 1];
+		}
+		var previousPath = importedTypes.get(alias);
+		if( previousPath != null && previousPath != path )
+			throw "Import name conflict for " + alias + ": " + previousPath + " and " + path;
+		if( variables.exists(alias) && variables.get(alias) != c )
+			throw "Import name conflict for " + alias + ": a variable with this name already exists";
+		importedTypes.set(alias, path);
+		variables.set(alias, c);
+	}
+
+	/**
+		Registers a wildcard package import. Types are resolved lazily when referenced.
+	**/
+	public function importPackage(path:String) : Void {
+		if( importedPackages.indexOf(path) < 0 )
+			importedPackages.push(path);
 	}
 
 	public function expr( e : Expr ) : Dynamic {
@@ -520,6 +582,12 @@ class Interp {
 			for( e in params )
 				a.push(expr(e));
 			return cnew(cl,a);
+		case EImport(path, alias, wildcard):
+			if( wildcard == true )
+				importPackage(path);
+			else
+				importType(path, alias);
+			return null;
 		case EThrow(e):
 			throw expr(e);
 		case ETry(e,n,_,ecatch):
@@ -768,7 +836,7 @@ class Interp {
 	}
 
 	function cnew( cl : String, args : Array<Dynamic> ) : Dynamic {
-		var c = Type.resolveClass(cl);
+		var c = resolveTypePath(cl);
 		if( c == null ) c = resolve(cl);
 		return Type.createInstance(c,args);
 	}

@@ -300,6 +300,11 @@ class Parser {
 			tk = token();
 		}
 
+		if( expr(e).match(EImport(_)) ) {
+			push(tk);
+			return;
+		}
+
 		if( tk != TSemicolon && tk != TEof ) {
 			if( isBlock(e) )
 				push(tk);
@@ -353,6 +358,8 @@ class Parser {
 			var e = parseStructure(id);
 			if( e == null )
 				e = mk(EIdent(id));
+			if( expr(e).match(EImport(_)) )
+				return e;
 			return isBlock(e) ? e : parseExprNext(e);
 		case TConst(c):
 			return parseExprNext(mk(EConst(c)));
@@ -767,6 +774,32 @@ class Parser {
 		case "throw":
 			var e = parseExpr();
 			mk(EThrow(e),p1,pmax(e));
+		case "import":
+			var path = [getIdent()];
+			var wildcard = false;
+			while( true ) {
+				var t = token();
+				if( t != TDot ) {
+					push(t);
+					break;
+				}
+				t = token();
+				switch( t ) {
+				case TId(id):
+					path.push(id);
+				case TOp("*"):
+					wildcard = true;
+					break;
+				default:
+					unexpected(t);
+				}
+				if( wildcard ) break;
+			}
+			var alias = null;
+			if( !wildcard && maybe(TId("as")) )
+				alias = getIdent();
+			ensure(TSemicolon);
+			mk(EImport(path.join("."),alias,wildcard),p1);
 		case "try":
 			var e = parseExpr();
 			ensureToken(TId("catch"));

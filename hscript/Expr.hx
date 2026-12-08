@@ -69,6 +69,7 @@ enum Expr {
 	ECheckType( e : Expr, t : CType );
 	EForGen( it : Expr, e : Expr );
 	ECast( e : Expr, ?t : CType );
+	EImport( path : String, ?alias : String, ?wildcard : Bool );
 }
 
 typedef Argument = { name : String, ?t : CType, ?opt : Bool, ?value : Expr };
